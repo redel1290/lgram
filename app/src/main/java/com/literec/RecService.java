@@ -71,7 +71,7 @@ public class RecService extends Service {
         f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2);
         f.setInteger(MediaFormat.KEY_PRIORITY, 1); // не в пріоритеті перед грою
 
-        thread = new HandlerThread("enc", Process.THREAD_PRIORITY_BACKGROUND);
+	thread = new HandlerThread("enc", android.os.Process.THREAD_PRIORITY_BACKGROUND);
         thread.start();
         codec = MediaCodec.createEncoderByType("video/avc");
         codec.setCallback(new MediaCodec.Callback() {
