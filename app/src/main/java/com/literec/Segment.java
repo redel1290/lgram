@@ -24,7 +24,23 @@ class Segment {
     private final HandlerThread thread = new HandlerThread("video", android.os.Process.THREAD_PRIORITY_BACKGROUND);
     private int videoTrack = -1, audioTrack = -1;
     private boolean started, wrote;
-    private volatile boolean running = true;
+    private volatile boolean running = true, paused;
+    private long pauseStart, offset, lastVideo = -1;
+    private boolean needKey;
+
+    synchronized void pause(boolean on) {
+        if (on == paused) return;
+        paused = on;
+        long now = System.nanoTime() / 1000;
+        if (on) pauseStart = now;
+        else { offset += now - pauseStart; needKey = true; syncFrame(); }
+    }
+
+    private void syncFrame() {
+        Bundle b = new Bundle();
+        b.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
+        video.setParameters(b);
+    }
 
     Segment(Context context, MediaProjection projection, int w, int h, int fps, int audio) throws Exception {
         this.context = context;
@@ -88,14 +104,20 @@ class Segment {
         if (videoTrack >= 0 && (aac == null || audioTrack >= 0)) {
             muxer.start();
             started = true;
-            Bundle b = new Bundle();
-            b.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
-            video.setParameters(b);
+            syncFrame();
         }
     }
 
     private synchronized void write(int track, ByteBuffer buf, MediaCodec.BufferInfo info) {
         if (!started || info.size <= 0 || (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) return;
+        if (track == videoTrack) {
+            if (paused) return;
+            if (needKey && (info.flags & MediaCodec.BUFFER_FLAG_KEY_FRAME) == 0) return;
+            long pts = info.presentationTimeUs - offset;
+            if (pts <= lastVideo) return;
+            needKey = false;
+            lastVideo = info.presentationTimeUs = pts;
+        }
         muxer.writeSampleData(track, buf, info);
         if (track == videoTrack) wrote = true;
     }
@@ -110,6 +132,7 @@ class Segment {
         while (running) {
             int n = (game != null ? game : mic).read(a, 0, a.length);
             if (n <= 0) continue;
+            if (paused) { if (game != null && mic != null) mic.read(b, 0, n, AudioRecord.READ_NON_BLOCKING); continue; }
             if (game != null && mic != null) {
                 int k = mic.read(b, 0, n, AudioRecord.READ_NON_BLOCKING);
                 for (int j = 0; j < k; j++) a[j] = (short) Math.max(-32768, Math.min(32767, a[j] + b[j]));

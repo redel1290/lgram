@@ -28,11 +28,16 @@ public class MainActivity extends Activity {
         options("Якість", "size", 720, new String[]{"360p", "480p", "720p"}, new int[]{360, 480, 720});
         options("Кадрів за секунду", "fps", 30, new String[]{"20", "24", "30"}, new int[]{20, 24, 30});
         options("Звук", "audio", 1, new String[]{"Без", "Гра", "Мікрофон", "Обидва"}, new int[]{0, 1, 2, 3});
+        options("Плаваюча кнопка", "float", 0, new String[]{"Ні", "Так"}, new int[]{0, 1});
+        options("Відлік перед стартом", "count", 3, new String[]{"Без", "3 с", "5 с"}, new int[]{0, 3, 5});
         main = new Button(this);
         main.setTextSize(20);
         main.setTextColor(0xFFFFFFFF);
         main.setOnClickListener(v -> {
             if (RecService.startedAt > 0) stopService(new Intent(this, RecService.class));
+            else if (p.getInt("float", 0) == 1 && !android.provider.Settings.canDrawOverlays(this))
+                startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        android.net.Uri.parse("package:" + getPackageName())));
             else if (p.getInt("audio", 1) > 0 && checkSelfPermission("android.permission.RECORD_AUDIO") != 0)
                 requestPermissions(new String[]{"android.permission.RECORD_AUDIO"}, 3);
             else ask();
@@ -40,7 +45,15 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(64));
         lp.topMargin = dp(32);
         root.addView(main, lp);
-        text("v1.2", 13, 0xFF777788).setGravity(Gravity.CENTER);
+        Button list = new Button(this);
+        list.setText("Мої записи");
+        list.setTextColor(0xFFFFFFFF);
+        list.setBackground(bg(CARD));
+        list.setOnClickListener(v -> startActivity(new Intent(this, RecordsActivity.class)));
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(-1, dp(50));
+        lp2.topMargin = dp(10);
+        root.addView(list, lp2);
+        text("v1.3", 13, 0xFF777788).setGravity(Gravity.CENTER);
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(0xFF16161C);
         scroll.addView(root);
@@ -94,7 +107,7 @@ public class MainActivity extends Activity {
     private final Runnable tick = new Runnable() {
         public void run() {
             long start = RecService.startedAt;
-            long s = start > 0 ? (SystemClock.elapsedRealtime() - start) / 1000 : 0;
+            long s = start > 0 ? RecService.elapsed() / 1000 : 0;
             time.setText(start > 0 ? String.format("● %02d:%02d", s / 60, s % 60) : "");
             main.setText(start > 0 ? "Зупинити" : "Почати запис");
             main.setBackground(bg(start > 0 ? CARD : RED));
