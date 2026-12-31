@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(64));
         lp.topMargin = dp(32);
         root.addView(main, lp);
-        text("v1.1", 13, 0xFF777788).setGravity(Gravity.CENTER);
+        text("v1.2", 13, 0xFF777788).setGravity(Gravity.CENTER);
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(0xFF16161C);
         scroll.addView(root);

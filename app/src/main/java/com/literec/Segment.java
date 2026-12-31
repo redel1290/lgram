@@ -11,7 +11,7 @@ import java.nio.ByteBuffer;
 
 /** Один MP4-файл: відео і, за бажанням, звук. */
 class Segment {
-    private static final int RATE = 44100;
+    private static final int RATE = 48000;
     final Surface surface;
     private final Context context;
     private final Uri uri;
@@ -48,7 +48,7 @@ class Segment {
         if (audio != 0) {
             MediaFormat a = MediaFormat.createAudioFormat("audio/mp4a-latm", RATE, 1);
             a.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC);
-            a.setInteger(MediaFormat.KEY_BIT_RATE, 96000);
+            a.setInteger(MediaFormat.KEY_BIT_RATE, 64000);
             a.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 8192);
             aac = MediaCodec.createEncoderByType("audio/mp4a-latm");
             aac.configure(a, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
@@ -101,9 +101,10 @@ class Segment {
     }
 
     private void audioLoop() {
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
         if (game != null) game.startRecording();
         if (mic != null) mic.startRecording();
-        short[] a = new short[1024], b = new short[1024];
+        short[] a = new short[4096], b = new short[4096];
         MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
         long start = System.nanoTime() / 1000, samples = 0;
         while (running) {
